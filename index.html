@@ -581,10 +581,10 @@
         let allDramas = [];
         let filteredDramas = [];
 
-        // Load from JSON with absolute paths
+        // Load from JSON with relative paths for GitHub Pages
         async function loadData() {
             try {
-                const response = await fetch('dramas_data_absolute.json');
+                const response = await fetch('dramas_data.json');
                 if (response.ok) {
                     const data = await response.json();
                     allDramas = data;
