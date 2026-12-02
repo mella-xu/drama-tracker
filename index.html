@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drama Tracker - Direct File Access</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .tab-btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+
+        .tab-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .tab-btn.active {
+            background: white;
+            color: #667eea;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+
+        .view-container {
+            display: none;
+        }
+
+        .view-container.active {
+            display: block;
+        }
+
+        .filters {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .filter-group label {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.9em;
+        }
+
+        .filter-group select, .filter-group input {
+            padding: 10px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            min-width: 150px;
+        }
+
+        .filter-group select:focus, .filter-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .drama-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 25px;
+        }
+
+        .drama-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            cursor: pointer;
+        }
+
+        .drama-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .drama-image {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .drama-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .drama-card:hover .drama-image img {
+            transform: scale(1.05);
+        }
+
+        .drama-image-placeholder {
+            color: #999;
+            font-size: 1.2em;
+            text-align: center;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .drama-image-placeholder .icon {
+            font-size: 3em;
+            opacity: 0.3;
+        }
+
+        .drama-image-placeholder .text {
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+
+        .recommendation-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        .highly-recommend {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .worth-watching {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .drama-content {
+            padding: 20px;
+        }
+
+        .drama-title {
+            font-size: 1.3em;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 10px;
+            line-height: 1.3;
+        }
+
+        .drama-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .info-tag {
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 0.85em;
+            font-weight: 500;
+        }
+
+        .genre-tag {
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        .region-tag {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .year-tag {
+            background: #f3e5f5;
+            color: #7b1fa2;
+        }
+
+        .drama-details {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+
+        .detail-row {
+            display: flex;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+        }
+
+        .detail-label {
+            font-weight: 600;
+            color: #666;
+            min-width: 100px;
+        }
+
+        .detail-value {
+            color: #333;
+            flex: 1;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 10px;
+            font-size: 0.8em;
+            font-weight: 500;
+        }
+
+        .status-completed {
+            background: #c8e6c9;
+            color: #2e7d32;
+        }
+
+        .status-watching {
+            background: #fff3e0;
+            color: #e65100;
+        }
+
+        .status-not-started {
+            background: #e0e0e0;
+            color: #616161;
+        }
+
+        /* Table View Styles */
+        .drama-table {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .drama-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .drama-table thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .drama-table th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .drama-table tbody tr {
+            border-bottom: 1px solid #eee;
+            transition: background-color 0.2s ease;
+            cursor: pointer;
+        }
+
+        .drama-table tbody tr:hover {
+            background-color: #f5f5f5;
+        }
+
+        .drama-table tbody tr:last-child {
+            border-bottom: none;
+        }
+
+        .drama-table td {
+            padding: 12px 15px;
+            font-size: 0.9em;
+            vertical-align: middle;
+        }
+
+        .table-image {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .table-image-placeholder {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            color: #999;
+        }
+
+        .table-title {
+            font-weight: 600;
+            color: #333;
+            font-size: 1em;
+        }
+
+        .table-original-title {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        .table-tags {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .table-info-tag {
+            padding: 3px 8px;
+            border-radius: 10px;
+            font-size: 0.75em;
+            font-weight: 500;
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.5em;
+            padding: 50px;
+        }
+
+        .no-results {
+            text-align: center;
+            color: white;
+            font-size: 1.5em;
+            padding: 50px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 2em;
+            cursor: pointer;
+            color: #999;
+            transition: color 0.3s;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        .modal h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .modal-detail {
+            margin-bottom: 15px;
+        }
+
+        .modal-detail strong {
+            color: #666;
+            display: inline-block;
+            min-width: 120px;
+        }
+
+        .modal-image {
+            width: 100%;
+            max-height: 400px;
+            object-fit: contain;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎬 Drama Tracker</h1>
+            <p>Discover and Explore Amazing Dramas from Around the World</p>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchView('gallery')" id="galleryTab">
+                🎭 Gallery View
+            </button>
+            <button class="tab-btn" onclick="switchView('table')" id="tableTab">
+                📊 Table View
+            </button>
+        </div>
+
+        <!-- Gallery View -->
+        <div id="galleryView" class="view-container active">
+            <div class="filters">
+                <div class="filter-group search-box">
+                    <label>Search</label>
+                    <input type="text" id="searchInput" placeholder="Search by title...">
+                </div>
+                <div class="filter-group">
+                    <label>Genre</label>
+                    <select id="genreFilter">
+                        <option value="">All Genres</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Region</label>
+                    <select id="regionFilter">
+                        <option value="">All Regions</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Recommendation</label>
+                    <select id="recommendationFilter">
+                        <option value="">All Levels</option>
+                        <option value="Highly Recommend">Highly Recommend</option>
+                        <option value="Worth Watching">Worth Watching</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Status</label>
+                    <select id="statusFilter">
+                        <option value="">All Status</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Watching">Watching</option>
+                        <option value="Not Started">Not Started</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="dramaGrid" class="drama-grid">
+                <div class="loading">Loading dramas...</div>
+            </div>
+        </div>
+
+        <!-- Table View -->
+        <div id="tableView" class="view-container">
+            <div class="filters">
+                <div class="filter-group search-box">
+                    <label>Search</label>
+                    <input type="text" id="searchInputTable" placeholder="Search by title...">
+                </div>
+                <div class="filter-group">
+                    <label>Genre</label>
+                    <select id="genreFilterTable">
+                        <option value="">All Genres</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Region</label>
+                    <select id="regionFilterTable">
+                        <option value="">All Regions</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Recommendation</label>
+                    <select id="recommendationFilterTable">
+                        <option value="">All Levels</option>
+                        <option value="Highly Recommend">Highly Recommend</option>
+                        <option value="Worth Watching">Worth Watching</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Status</label>
+                    <select id="statusFilterTable">
+                        <option value="">All Status</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Watching">Watching</option>
+                        <option value="Not Started">Not Started</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="dramaTable" class="drama-table">
+                <div class="loading">Loading dramas...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal()">&times;</span>
+            <img id="modalImage" class="modal-image" style="display: none;">
+            <h2 id="modalTitle"></h2>
+            <div id="modalDetails"></div>
+        </div>
+    </div>
+
+    <script>
+        let allDramas = [];
+        let filteredDramas = [];
+
+        // Load from JSON with absolute paths
+        async function loadData() {
+            try {
+                const response = await fetch('dramas_data_absolute.json');
+                if (response.ok) {
+                    const data = await response.json();
+                    allDramas = data;
+                    filteredDramas = [...allDramas];
+                    populateFilters();
+                    renderDramas();
+                    return;
+                }
+            } catch (e) {
+                console.log('JSON not found, will show CSV upload');
+            }
+
+            // Fall back to CSV upload
+            showCSVUpload();
+        }
+
+        function showCSVUpload() {
+            const grid = document.getElementById('dramaGrid');
+            grid.innerHTML = `
+                <div style="grid-column: 1/-1; text-align: center; color: white; padding: 50px;">
+                    <h2 style="margin-bottom: 20px;">Please select your CSV file</h2>
+                    <input type="file" id="csvFile" accept=".csv" style="font-size: 1.2em; color: white;">
+                    <p style="margin-top: 20px; opacity: 0.8;">File: Drama Tracker 2035f77e6131825ab57701871ab69bcb_all.csv</p>
+                </div>
+            `;
+
+            document.getElementById('csvFile').addEventListener('change', handleFileSelect);
+        }
+
+        // Parse CSV data
+        function parseCSV(csvText) {
+            const lines = csvText.split('\n');
+            const headers = lines[0].split(',').map(h => h.trim());
+            const dramas = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                if (lines[i].trim()) {
+                    const values = parseCSVLine(lines[i]);
+                    const drama = {};
+                    headers.forEach((header, index) => {
+                        drama[header] = values[index] || '';
+                    });
+                    dramas.push(drama);
+                }
+            }
+
+            return dramas;
+        }
+
+        // Parse CSV line handling quoted values
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') {
+                    inQuotes = !inQuotes;
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+
+        // Create drama card HTML
+        function createDramaCard(drama) {
+            const title = drama.title || drama['Drama Title'];
+            const originalTitle = drama.original_title || drama['Original Title'];
+            const genre = drama.genre || drama['Drama Genre'];
+            const setting = drama.setting || drama['Drama Setting'];
+            const region = drama.region || drama['Region'];
+            const year = drama.release_year || drama['Release Year'];
+            const length = drama.length || drama['Length'];
+            const recommendation = drama.recommendation_level || drama['Recommendation Level'];
+            const status = drama.watch_status || drama['Watch Status'];
+            const imageUrl = drama.image_url;
+
+            const recommendationClass = recommendation === 'Highly Recommend' ? 'highly-recommend' : 'worth-watching';
+            const statusClass = status === 'Completed' ? 'status-completed' :
+                               status === 'Watching' ? 'status-watching' : 'status-not-started';
+
+            const genres = genre ? genre.split(',').map(g => g.trim()) : [];
+            const genreTags = genres.map(g => `<span class="info-tag genre-tag">${g}</span>`).join('');
+
+            const imageHtml = imageUrl
+                ? `<img src="${imageUrl}" alt="${title}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                   <div class="drama-image-placeholder" style="display: none;">
+                       <div class="icon">🎬</div>
+                       <div class="text">${title}</div>
+                   </div>`
+                : `<div class="drama-image-placeholder">
+                       <div class="icon">🎬</div>
+                       <div class="text">${title}</div>
+                   </div>`;
+
+            return `
+                <div class="drama-card" onclick="showModal('${title.replace(/'/g, "\\'")}')">
+                    <div class="drama-image">
+                        ${imageHtml}
+                        <span class="recommendation-badge ${recommendationClass}">
+                            ${recommendation || 'Not Rated'}
+                        </span>
+                    </div>
+                    <div class="drama-content">
+                        <h3 class="drama-title">${title}</h3>
+                        <div class="drama-info">
+                            ${genreTags}
+                            <span class="info-tag region-tag">${region}</span>
+                            <span class="info-tag year-tag">${year}</span>
+                        </div>
+                        <div class="drama-details">
+                            <div class="detail-row">
+                                <span class="detail-label">Length:</span>
+                                <span class="detail-value">${length}</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Setting:</span>
+                                <span class="detail-value">${setting}</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Status:</span>
+                                <span class="detail-value">
+                                    <span class="status-badge ${statusClass}">${status}</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Show modal with drama details
+        function showModal(title) {
+            const drama = allDramas.find(d => (d.title || d['Drama Title']) === title);
+            if (!drama) return;
+
+            const titleField = drama.title || drama['Drama Title'];
+            const imageUrl = drama.image_url;
+
+            document.getElementById('modalTitle').textContent = titleField;
+
+            const modalImage = document.getElementById('modalImage');
+            if (imageUrl) {
+                modalImage.src = imageUrl;
+                modalImage.style.display = 'block';
+                modalImage.onerror = function() {
+                    this.style.display = 'none';
+                };
+            } else {
+                modalImage.style.display = 'none';
+            }
+
+            document.getElementById('modalDetails').innerHTML = `
+                <div class="modal-detail"><strong>Original Title:</strong> ${drama.original_title || drama['Original Title']}</div>
+                <div class="modal-detail"><strong>Genre:</strong> ${drama.genre || drama['Drama Genre']}</div>
+                <div class="modal-detail"><strong>Setting:</strong> ${drama.setting || drama['Drama Setting']}</div>
+                <div class="modal-detail"><strong>Region:</strong> ${drama.region || drama['Region']}</div>
+                <div class="modal-detail"><strong>Release Year:</strong> ${drama.release_year || drama['Release Year']}</div>
+                <div class="modal-detail"><strong>Length:</strong> ${drama.length || drama['Length']}</div>
+                <div class="modal-detail"><strong>Ending Type:</strong> ${drama.ending_type || drama['Ending Type'] || 'N/A'}</div>
+                <div class="modal-detail"><strong>Recommendation:</strong> ${drama.recommendation_level || drama['Recommendation Level']}</div>
+                <div class="modal-detail"><strong>Personal Rating:</strong> ${drama.personal_rating || drama['Personal Rating'] || 'N/A'}</div>
+                <div class="modal-detail"><strong>External Rating:</strong> ${drama.external_rating || drama['External Rating'] || 'N/A'}</div>
+                <div class="modal-detail"><strong>Watch Status:</strong> ${drama.watch_status || drama['Watch Status']}</div>
+                <div class="modal-detail"><strong>Watch Decision:</strong> ${drama.watch_decision || drama['Watch Decision']}</div>
+                <div class="modal-detail"><strong>Notes:</strong> ${drama.notes || drama['Notes / Review'] || 'N/A'}</div>
+            `;
+            document.getElementById('modal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        // Populate filter options
+        function populateFilters() {
+            const genres = new Set();
+            const regions = new Set();
+
+            allDramas.forEach(drama => {
+                const genre = drama.genre || drama['Drama Genre'];
+                const region = drama.region || drama['Region'];
+
+                if (genre) {
+                    genre.split(',').forEach(g => genres.add(g.trim()));
+                }
+                if (region) {
+                    regions.add(region);
+                }
+            });
+
+            // Gallery filters
+            const genreSelect = document.getElementById('genreFilter');
+            genres.forEach(genre => {
+                const option = document.createElement('option');
+                option.value = genre;
+                option.textContent = genre;
+                genreSelect.appendChild(option);
+            });
+
+            const regionSelect = document.getElementById('regionFilter');
+            regions.forEach(region => {
+                const option = document.createElement('option');
+                option.value = region;
+                option.textContent = region;
+                regionSelect.appendChild(option);
+            });
+
+            // Table filters
+            const genreSelectTable = document.getElementById('genreFilterTable');
+            genres.forEach(genre => {
+                const option = document.createElement('option');
+                option.value = genre;
+                option.textContent = genre;
+                genreSelectTable.appendChild(option);
+            });
+
+            const regionSelectTable = document.getElementById('regionFilterTable');
+            regions.forEach(region => {
+                const option = document.createElement('option');
+                option.value = region;
+                option.textContent = region;
+                regionSelectTable.appendChild(option);
+            });
+        }
+
+        // Filter dramas
+        function filterDramas() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const genre = document.getElementById('genreFilter').value;
+            const region = document.getElementById('regionFilter').value;
+            const recommendation = document.getElementById('recommendationFilter').value;
+            const status = document.getElementById('statusFilter').value;
+
+            filteredDramas = allDramas.filter(drama => {
+                const title = drama.title || drama['Drama Title'];
+                const originalTitle = drama.original_title || drama['Original Title'];
+                const dramaGenre = drama.genre || drama['Drama Genre'];
+                const dramaRegion = drama.region || drama['Region'];
+                const dramaRecommendation = drama.recommendation_level || drama['Recommendation Level'];
+                const dramaStatus = drama.watch_status || drama['Watch Status'];
+
+                const matchesSearch = !search ||
+                    title.toLowerCase().includes(search) ||
+                    (originalTitle && originalTitle.toLowerCase().includes(search));
+
+                const matchesGenre = !genre ||
+                    (dramaGenre && dramaGenre.includes(genre));
+
+                const matchesRegion = !region || dramaRegion === region;
+
+                const matchesRecommendation = !recommendation ||
+                    dramaRecommendation === recommendation;
+
+                const matchesStatus = !status || dramaStatus === status;
+
+                return matchesSearch && matchesGenre && matchesRegion && matchesRecommendation && matchesStatus;
+            });
+
+            renderDramas();
+        }
+
+        // Render dramas
+        function renderDramas() {
+            const grid = document.getElementById('dramaGrid');
+
+            if (filteredDramas.length === 0) {
+                grid.innerHTML = '<div class="no-results">No dramas found matching your criteria</div>';
+                return;
+            }
+
+            grid.innerHTML = filteredDramas.map(createDramaCard).join('');
+        }
+
+        // Switch between views
+        function switchView(view) {
+            const galleryView = document.getElementById('galleryView');
+            const tableView = document.getElementById('tableView');
+            const galleryTab = document.getElementById('galleryTab');
+            const tableTab = document.getElementById('tableTab');
+
+            if (view === 'gallery') {
+                galleryView.classList.add('active');
+                tableView.classList.remove('active');
+                galleryTab.classList.add('active');
+                tableTab.classList.remove('active');
+            } else {
+                galleryView.classList.remove('active');
+                tableView.classList.add('active');
+                galleryTab.classList.remove('active');
+                tableTab.classList.add('active');
+                renderTable();
+            }
+        }
+
+        // Filter dramas for table view
+        function filterTableDramas() {
+            const search = document.getElementById('searchInputTable').value.toLowerCase();
+            const genre = document.getElementById('genreFilterTable').value;
+            const region = document.getElementById('regionFilterTable').value;
+            const recommendation = document.getElementById('recommendationFilterTable').value;
+            const status = document.getElementById('statusFilterTable').value;
+
+            filteredDramas = allDramas.filter(drama => {
+                const title = drama.title || drama['Drama Title'];
+                const originalTitle = drama.original_title || drama['Original Title'];
+                const dramaGenre = drama.genre || drama['Drama Genre'];
+                const dramaRegion = drama.region || drama['Region'];
+                const dramaRecommendation = drama.recommendation_level || drama['Recommendation Level'];
+                const dramaStatus = drama.watch_status || drama['Watch Status'];
+
+                const matchesSearch = !search ||
+                    title.toLowerCase().includes(search) ||
+                    (originalTitle && originalTitle.toLowerCase().includes(search));
+
+                const matchesGenre = !genre ||
+                    (dramaGenre && dramaGenre.includes(genre));
+
+                const matchesRegion = !region || dramaRegion === region;
+
+                const matchesRecommendation = !recommendation ||
+                    dramaRecommendation === recommendation;
+
+                const matchesStatus = !status || dramaStatus === status;
+
+                return matchesSearch && matchesGenre && matchesRegion && matchesRecommendation && matchesStatus;
+            });
+
+            renderTable();
+        }
+
+        // Render table view
+        function renderTable() {
+            const table = document.getElementById('dramaTable');
+
+            if (filteredDramas.length === 0) {
+                table.innerHTML = '<div class="no-results">No dramas found matching your criteria</div>';
+                return;
+            }
+
+            let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Image</th>
+                            <th>Title</th>
+                            <th>Genre</th>
+                            <th>Region</th>
+                            <th>Year</th>
+                            <th>Recommendation</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            filteredDramas.forEach(drama => {
+                const title = drama.title || drama['Drama Title'];
+                const originalTitle = drama.original_title || drama['Original Title'];
+                const genre = drama.genre || drama['Drama Genre'];
+                const region = drama.region || drama['Region'];
+                const year = drama.release_year || drama['Release Year'];
+                const recommendation = drama.recommendation_level || drama['Recommendation Level'];
+                const status = drama.watch_status || drama['Watch Status'];
+                const imageUrl = drama.image_url;
+
+                const recommendationClass = recommendation === 'Highly Recommend' ? 'highly-recommend' : 'worth-watching';
+                const statusClass = status === 'Completed' ? 'status-completed' :
+                                   status === 'Watching' ? 'status-watching' : 'status-not-started';
+
+                const genres = genre ? genre.split(',').map(g => g.trim()) : [];
+                const genreTags = genres.map(g => `<span class="table-info-tag genre-tag">${g}</span>`).join('');
+
+                const imageHtml = imageUrl
+                    ? `<img src="${imageUrl}" alt="${title}" class="table-image" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                       <div class="table-image-placeholder" style="display: none;">🎬</div>`
+                    : `<div class="table-image-placeholder">🎬</div>`;
+
+                html += `
+                    <tr onclick="showModal('${title.replace(/'/g, "\\'")}')">
+                        <td>${imageHtml}</td>
+                        <td>
+                            <div class="table-title">${title}</div>
+                            ${originalTitle ? `<div class="table-original-title">${originalTitle}</div>` : ''}
+                        </td>
+                        <td><div class="table-tags">${genreTags}</div></td>
+                        <td><span class="table-info-tag region-tag">${region}</span></td>
+                        <td><span class="table-info-tag year-tag">${year}</span></td>
+                        <td><span class="table-info-tag ${recommendationClass}">${recommendation || 'N/A'}</span></td>
+                        <td><span class="table-info-tag ${statusClass}">${status}</span></td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                    </tbody>
+                </table>
+            `;
+
+            table.innerHTML = html;
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const csvText = e.target.result;
+                allDramas = parseCSV(csvText);
+                filteredDramas = [...allDramas];
+                populateFilters();
+                renderDramas();
+            };
+            reader.readAsText(file);
+        }
+
+        // Event listeners for gallery view
+        document.getElementById('searchInput').addEventListener('input', filterDramas);
+        document.getElementById('genreFilter').addEventListener('change', filterDramas);
+        document.getElementById('regionFilter').addEventListener('change', filterDramas);
+        document.getElementById('recommendationFilter').addEventListener('change', filterDramas);
+        document.getElementById('statusFilter').addEventListener('change', filterDramas);
+
+        // Event listeners for table view
+        document.getElementById('searchInputTable').addEventListener('input', filterTableDramas);
+        document.getElementById('genreFilterTable').addEventListener('change', filterTableDramas);
+        document.getElementById('regionFilterTable').addEventListener('change', filterTableDramas);
+        document.getElementById('recommendationFilterTable').addEventListener('change', filterTableDramas);
+        document.getElementById('statusFilterTable').addEventListener('change', filterTableDramas);
+
+        // Close modal on outside click
+        document.getElementById('modal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+
+        // Initialize
+        loadData();
+    </script>
+</body>
+</html>
